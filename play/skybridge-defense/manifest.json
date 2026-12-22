@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "skybridge-defense",
+  "title": "Skybridge Defense",
+  "version": "3.3.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

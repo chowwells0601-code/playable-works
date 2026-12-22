@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "super-store-manager",
+  "title": "Super Store Manager",
+  "version": "2.3.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

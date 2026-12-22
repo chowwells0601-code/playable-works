@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "gravity-heist",
+  "title": "GRAVITY HEIST",
+  "version": "8.6.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

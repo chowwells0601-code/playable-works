@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "pocket-rift",
+  "title": "Pocket Rift",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

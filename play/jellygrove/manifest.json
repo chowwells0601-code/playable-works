@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "jellygrove",
+  "title": "Jelly Grove",
+  "version": "1.0.3",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

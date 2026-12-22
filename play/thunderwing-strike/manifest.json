@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "thunderwing-strike",
+  "title": "Thunderwing Strike",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

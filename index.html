@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101012">
+  <meta name="description" content="Explore the Playable Works portfolio. Play our interactive ads for mobile games directly in your browser.">
+  <title>Playable Works — Playable Ad Gallery</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand.svg">
+  <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="style.css?v=31" as="style">
+  <style>
+  html{background:#101012;color-scheme:dark}
+  html.starting{overflow:hidden}
+  #startup[hidden],#startup [hidden]{display:none}
+  #startup{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;
+    background:radial-gradient(ellipse 52% 58% at 50% 45%,#142234 0%,#10151e 45%,#101012 100%);
+    color:#f8fafc;font-family:Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    transition:opacity .2s ease-out}
+  #startup.leaving{opacity:0;pointer-events:none}
+  #startup .loading-group{width:min(300px,76vw);position:relative;transform:translateY(-2.5svh)}
+  #startup .loading-brand{display:flex;align-items:center;justify-content:center;gap:.35em;letter-spacing:-.055em;
+    font-size:clamp(26px,7.8vw,35px);line-height:1.1;font-weight:710;white-space:nowrap}
+  #startup svg{width:1.52em;height:1.27em;overflow:visible;flex:none}
+  #startup .loading-track{margin:38px 0 14px;background:#ffffff20;border-radius:8px;height:4px;overflow:hidden}
+  #startup .loading-track i{display:block;height:100%;background:linear-gradient(90deg,#278eff,#81c9ff);
+    border-radius:inherit;transform:scaleX(0);transform-origin:left;transition:transform .14s ease-out}
+  #startup .loading-note{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    color:#bac6d6;letter-spacing:-.012em;font-size:13px;line-height:20px}
+  #startup output{color:#e6f1ff;font-weight:560;font-variant-numeric:tabular-nums}
+  #startup button{display:block;position:absolute;top:100%;left:50%;transform:translateX(-50%);
+    padding:12px;margin:23px 0 0;font:inherit;font-weight:500;font-size:13px;line-height:20px;white-space:nowrap;color:#87c4ff;
+    background:none;border:0;cursor:pointer}
+  @media(prefers-reduced-motion:reduce){#startup,#startup .loading-track i{transition:none}}
+</style>
+  <script defer src="catalog.js?v=30"></script>
+  <script defer src="art.js?v=31"></script>
+  <script defer src="gallery.js?v=31"></script>
+</head>
+<body>
+<div id="startup" hidden>
+    <div class="loading-group">
+      <div class="loading-brand">
+        <svg viewBox="0 0 34 24" fill="#419eff" stroke="#419eff" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path opacity=".52" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>
+          <path transform="translate(9)" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>
+        </svg>Playable Works
+      </div>
+      <div class="loading-track" role="progressbar" aria-label="Loading playable gallery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="loading-note"><span data-caption role="status">Loading games</span><output aria-hidden="true">0%</output></div>
+      <button type="button" hidden>Skip to gallery</button>
+    </div>
+  </div>
+  <script>
+// Embedded before the stylesheet so that slow CSS and fonts do not postpone the first download.
+window.showcaseLoader = (() => {
+  const packs = {"rainline":{"path":"launch/rainline-44250419c908.bin","bytes":432425,"title":"RAINLINE"},"crownford":{"path":"launch/crownford-51419e336c9b.bin","bytes":44146,"title":"Crownford"},"thunderwing-strike":{"path":"launch/thunderwing-strike-aaffdd986945.bin","bytes":6525738,"title":"Thunderwing Strike"},"gravity-heist":{"path":"launch/gravity-heist-7f63a2418a6e.bin","bytes":1206406,"title":"Gravity Heist"},"escape-egypt":{"path":"launch/escape-egypt-22be55245029.bin","bytes":2704809,"title":"Escape Egypt"}};
+  const splash = document.getElementById('startup');
+  const label = splash.querySelector('[data-caption]');
+  const track = splash.querySelector('[role=progressbar]');
+  const fill = track.firstElementChild;
+  const percent = splash.querySelector('output');
+  const early = new URL(location.href).searchParams.get('play') || 'rainline';
+  const cache = new Map(), failed = new Set();
+  const isPack = id => Object.prototype.hasOwnProperty.call(packs,id);
+  const supported = /^https?:$/.test(location.protocol) && window.DecompressionStream && window.ReadableStream && window.AbortController && window.Blob?.prototype.stream && URL.createObjectURL;
+  const weak = () => {
+    const c = navigator.connection;
+    // Downlink estimates jump between 3G and 4G even on stable connections.
+    // Only an explicit data-saving preference or 2G should disable warming.
+    return !!(c && (c.saveData || /2g/.test(c.effectiveType)));
+  };
+  let closed = false, active = early, fallback, passed = 0;
+  let ui = false, scene = false, firstFrame = false, tiles = 0, transfer = 0;
+  const progress = () => {
+    if (closed) return;
+    const value = Math.min(98, (ui ? 8 : 0) + (scene ? 12 : 0) + Math.floor(tiles*10) + Math.floor(transfer*56) + (firstFrame ? 12 : 0));
+    if (value <= passed) return;
+    passed = value;
+    track.setAttribute('aria-valuenow',value);
+    percent.textContent = value + '%';
+    fill.style.transform = 'scaleX(' + value/100 + ')';
+  };
+  function dismiss(complete = false) {
+    if (closed) return;
+    closed = true;
+    clearTimeout(fallback);
+    if (complete) {
+      track.setAttribute('aria-valuenow',100);
+      percent.textContent = '100%';
+      fill.style.transform = 'scaleX(1)';
+    }
+    splash.classList.add('leaving');
+    document.documentElement.classList.remove('starting');
+    document.body.removeAttribute('aria-busy');
+    document.querySelectorAll('[data-waiting]').forEach(el => {el.inert=false;el.removeAttribute('data-waiting')});
+    setTimeout(() => splash.remove(),220);
+    performance.mark(complete ? 'gallery-ready' : 'gallery-unblocked');
+    window.dispatchEvent(new Event('galleryvisible'));
+  }
+  function check() {
+    progress();
+    if (closed || !firstFrame) return;
+    if (scene && tiles >= 1) requestAnimationFrame(() => dismiss(true));
+  }
+  splash.hidden=false;
+  document.documentElement.classList.add('starting');
+  document.body.setAttribute('aria-busy','true');
+  const skip = splash.querySelector('button');
+  skip.onclick=()=>dismiss();
+  setTimeout(()=>{if (!closed) skip.hidden=false},3000);
+  fallback=setTimeout(()=>dismiss(),8500);
+  if (isPack(early)) label.textContent='Loading '+packs[early].title;
+  // No dependency on an installable service worker or sandbox HTTP cache sharing.
+  // Previews stay as compressed bytes. Only the active one is expanded or executed.
+  function report(id,ratio) {
+    if (id!==active) return;
+    transfer=ratio;
+    progress();
+    const rail=document.getElementById('showcase-rail');
+    if (rail) rail.dataset.loading = ratio<1 ? 'Loading ' + Math.floor(ratio*100) + '%' : 'Starting…';
+  }
+  function get(id,background=false) {
+    if (!supported || !isPack(id) || failed.has(id)) return null;
+    if (cache.has(id)) {
+      const job=cache.get(id);
+      if (!background) {
+        if (!job.done && job.background) { job.background=false; job.watch(); }
+        report(id,job.fraction);
+      }
+      return job.promise;
+    }
+    const {path,bytes}=packs[id];
+    const controller=new AbortController();
+    let timeout;
+    const job={controller,background,fraction:0,done:false,
+      watch(){
+        clearTimeout(timeout);
+        timeout=setTimeout(()=>controller.abort(),job.background ? 18000 : 10000);
+      }
+    };
+    cache.set(id,job);
+    job.watch();
+    job.promise=(async()=>{
+      try {
+        const response=await fetch(path,{priority:background?'low':'high',cache:'force-cache',credentials:'same-origin',signal:controller.signal});
+        if (!response.ok || !response.body) throw Error('Preview unavailable');
+        const reader=response.body.getReader(), chunks=[];
+        let received=0;
+        while (true) {
+          const {value,done}=await reader.read();
+          if (done) break;
+          job.watch();
+          chunks.push(value);
+          received+=value.byteLength;
+          if(received>bytes) throw Error('Unexpected preview size');
+          job.fraction=received/bytes;
+          report(id,job.fraction);
+        }
+        if(received!==bytes) throw Error('Incomplete preview');
+        job.done=true;
+        return new Blob(chunks);
+      } catch {
+        if (cache.get(id)===job) { cache.delete(id); failed.add(id); }
+        return null;
+      } finally {clearTimeout(timeout)}
+    })();
+    return job.promise;
+  }
+  const idle=(fn,ms)=>setTimeout(()=>{
+    if (window.requestIdleCallback) requestIdleCallback(fn,{timeout:1600});
+    else setTimeout(fn,50);
+  },ms);
+  let warming=false, playing=false;
+  function pauseOtherDownloads(keepNext=false) {
+    for(const [id,job] of cache) {
+      if(id!==active && !job.done) {
+        if(keepNext && job.background && Object.keys(packs).indexOf(id)===Object.keys(packs).indexOf(active)+1) continue;
+        cache.delete(id);
+        job.controller.abort();
+      }
+    }
+  }
+  function prefetch() {
+    if (warming || !supported || weak() || playing || document.hidden || !firstFrame) return;
+    const ids=Object.keys(packs);
+    const at=ids.indexOf(active);
+    if(at<0) return;
+    const next=ids.slice(at+1).find(id=>!cache.has(id) && !failed.has(id));
+    if (!next) return;
+    warming=true;
+    get(next,true).then(()=>{
+      warming=false;
+      idle(prefetch,navigator.connection?.effectiveType==='3g' ? 1200 : 450);
+    });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) pauseOtherDownloads();
+    else idle(prefetch,700);
+  });
+  navigator.connection?.addEventListener?.('change',()=>weak()?pauseOtherDownloads():idle(prefetch,700));
+  // Launch the selected request while the HTML parser is still running.
+  get(early)?.then(data=>{
+    if(!data || active!==early || document.hidden || weak() || playing) return;
+    // The second game's script pack is small enough to fetch while RAINLINE starts.
+    const next=Object.keys(packs)[1];
+    if(early===Object.keys(packs)[0] && !cache.has(next)) get(next,true);
+  });
+  return {
+    get visible(){return closed},
+    weak, idle,
+    init(game) {
+      if(closed) return;
+      label.textContent='Loading '+game.title;
+      document.querySelectorAll('body > header,body > main,body > footer').forEach(el=>{el.inert=true;el.dataset.waiting=''});
+      ui=true;check();
+    },
+    select(id) {
+      if(active!==id) {
+        active=id;
+        firstFrame=false;
+        transfer=0;
+        failed.delete(id);
+        pauseOtherDownloads(cache.has(id));
+      }
+      playing=false;
+      get(id);
+    },
+    playing(){playing=true; pauseOtherDownloads()},
+    resume(){playing=false; idle(prefetch,700)},
+    bypass(id){cache.delete(id); failed.add(id)},
+    async unpack(id) {
+      const data=await get(id);
+      if (!data || id!==active) return null;
+      try {
+        const plain=data.stream().pipeThrough(new DecompressionStream('gzip'));
+        const html=await new Response(plain).blob();
+        return new Blob([html],{type:'text/html;charset=utf-8'});
+      } catch {cache.delete(id);failed.add(id);return null}
+    },
+    scene(id){if(active===id){scene=true;check()}},
+    tiles(value){tiles=value;check()},
+    frame(id){
+      if(id!==active) return;
+      firstFrame=true;transfer=1;check();
+      if (!closed) setTimeout(()=>dismiss(scene),650);
+      idle(prefetch,160);
+    }
+  };
+})();
+
+
+  </script>
+  <link rel="stylesheet" href="style.css?v=31">
+  <header class="site-header">
+    <div class="shell">
+      <a class="wordmark" href="#playables"><span class="mark" aria-hidden="true"></span>Playable Works</a>
+      <nav aria-label="Main navigation">
+        <a href="#playables" aria-current="location">Showcase</a>
+        <a href="#library">All works</a>
+        <a href="#studio">Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="playables" class="shell" aria-label="Featured playable ads">
+      <div class="hero-viewer" role="region" aria-roledescription="carousel" aria-label="Featured playables">
+        <div class="scenery" aria-hidden="true"></div>
+        <div class="feature-content">
+          <div class="active-game" aria-live="polite" aria-atomic="true">
+            <div class="feature-copy">
+              <div class="feature-label">
+                <span class="app-art" aria-hidden="true"></span>
+                <div>
+                  <p class="eyebrow">Featured playable ad</p>
+                  <p id="game-kind"></p>
+                </div>
+              </div>
+              <h1 id="active-title"></h1>
+              <p id="game-summary"></p>
+            </div>
+          </div>
+          <div class="game-tools">
+            <a id="open-game" target="_blank" rel="noopener" aria-label="Play now in a new tab" title="Play in a new tab">
+              <span class="icon play" aria-hidden="true"></span><span>Play now</span>
+            </a>
+            <button class="circle" id="restart-game" type="button" aria-label="Restart" title="Restart" aria-controls="showcase-rail">
+              <span class="icon restart" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+        <div class="device-stage">
+          <div class="showcase-rail" id="showcase-rail" tabindex="-1">
+            <div class="device">
+              <div class="work-frame">
+                <div class="screen">
+                  <img class="portrait-media" alt="">
+                  <div class="playable-media"></div>
+                </div>
+              </div>
+            </div>
+            <noscript>Enable JavaScript to play these demos.</noscript>
+          </div>
+        </div>
+        <div class="showcase-bar">
+          <button class="step previous circle" id="previous-game" type="button" aria-label="Previous playable" aria-controls="showcase-rail"><span class="icon" aria-hidden="true"></span></button>
+          <button class="step next circle" id="next-game" type="button" aria-label="Next playable" aria-controls="showcase-rail"><span class="icon" aria-hidden="true"></span></button>
+          <span id="active-position" class="active-position"></span>
+          <button class="circle" id="autoplay" type="button" aria-label="Stop autoplay" aria-controls="showcase-rail" hidden><span class="icon" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="library-section shell" id="library" aria-labelledby="library-title">
+      <div class="library-heading">
+        <h2 id="library-title">All works<sup id="work-count" aria-hidden="true"></sup></h2>
+        <div class="library-view-controls" role="group" aria-label="Works layout" hidden>
+          <button class="icon-button" data-library-view="grid" type="button" title="Grid view" aria-label="Grid view" aria-controls="playable-list" aria-pressed="true">
+            <span class="icon grid" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button" data-library-view="list" type="button" title="List view" aria-label="List view" aria-controls="playable-list" aria-pressed="false">
+            <span class="icon list" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+      <div class="playable-list" id="playable-list" role="list" aria-label="All playable works" data-view="grid"></div>
+      <template id="library-item-template">
+        <div class="library-row" role="listitem">
+          <a class="library-select">
+            <span class="item-number" aria-hidden="true"></span>
+            <span class="library-preview" aria-hidden="true">
+              <img loading="lazy" alt="" width="324" height="576">
+              <span class="preview-play"><span class="icon play"></span></span>
+            </span>
+            <span class="library-title"></span>
+            <span class="library-kind"></span>
+            <span class="card-action" aria-hidden="true"><span class="icon play"></span>Play</span>
+          </a>
+        </div>
+      </template>
+    </section>
+
+    <section class="studio-section shell" id="studio" aria-labelledby="studio-title">
+      <div class="studio-copy">
+        <h2 id="studio-title">The studio</h2>
+        <div class="studio-topics">
+          <details name="studio" open>
+            <summary>The team<span class="icon plus" aria-hidden="true"></span></summary>
+            <p>We’re a team of seven designers who build games. We shape the visuals and tune how each tap and swipe feels.</p>
+          </details>
+          <details name="studio">
+            <summary>From idea to playable<span class="icon plus" aria-hidden="true"></span></summary>
+            <p>We pick one moment from a game, prototype it on a phone, then refine the controls and feedback for a short HTML5 ad.</p>
+          </details>
+          <details name="studio">
+            <summary>AI in our process<span class="icon plus" aria-hidden="true"></span></summary>
+            <p>We use AI to try visual directions and build variations faster. Our designers play each version to choose what feels right.</p>
+          </details>
+        </div>
+      </div>
+      <a class="studio-visual" href="?play=rainline#playables" aria-label="Try RAINLINE">
+        <img src="assets/thumbs/rainline.webp" width="540" height="960" loading="lazy" alt="Cars on a rain-slick city street in RAINLINE">
+        <span><span class="icon play" aria-hidden="true"></span>Try RAINLINE</span>
+      </a>
+    </section>
+  </main>
+
+  <footer class="site-footer shell">
+    <a class="wordmark" href="#playables"><span class="mark" aria-hidden="true"></span>Playable Works</a>
+    <a class="to-top" href="#playables">Back to top<span class="icon up" aria-hidden="true"></span></a>
+  </footer>
+</body>
+</html>

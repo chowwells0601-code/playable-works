@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "summit-roll",
+  "title": "Summit Roll",
+  "version": "1.5.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "museum-grand-heist",
+  "version": "1.0.0",
+  "title": "Museum Grand Heist",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}

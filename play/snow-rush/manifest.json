@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "snow-rush",
+  "title": "Snow Rush",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "poster": "cover.png",
+  "aspectRatio": "9:16"
+}
